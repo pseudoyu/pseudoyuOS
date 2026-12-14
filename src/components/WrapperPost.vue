@@ -477,6 +477,9 @@ const title = computed(() => frontmatter.display ?? frontmatter.title)
 }
 .pend {
   display: grid;
+  /* the column is the page's width, never a line's: a long slug in the comments' title ends in an ellipsis instead of
+     widening a phone's page */
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
 }
 .comments {
