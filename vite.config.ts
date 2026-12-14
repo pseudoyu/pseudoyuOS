@@ -25,6 +25,7 @@ import SVG from 'vite-svg-loader'
 import { VueRouterAutoImports } from 'vue-router/unplugin'
 import VueRouter from 'vue-router/vite'
 import { MachineData } from './scripts/machine-data.ts'
+import { figures } from './scripts/md-figure.ts'
 import { ogMeta, ogPages } from './scripts/og/pages.ts'
 import { slugify } from './scripts/slugify.ts'
 import { routeOf } from './src/logics/og.ts'
@@ -195,25 +196,7 @@ export default defineConfig({
             ? wrap(out)
             : (out as Promise<string>).then(wrap)
         }
-        // an image alone in its paragraph is a figure, numbered down the page: "FIG 01 · its alt" under it.
-        // An alt that is only a file name ("weekly_review_103") says nothing, so the number stands alone
-        const image = md.renderer.rules.image!
-        md.renderer.rules.image = (tokens, idx, options, env, self) => {
-          const size = imageSizes[tokens[idx].attrGet('src') ?? '']
-          if (size) {
-            tokens[idx].attrSet('width', String(size[0]))
-            tokens[idx].attrSet('height', String(size[1]))
-          }
-          const html = image(tokens, idx, options, env, self)
-          if (tokens.some((t, i) => i !== idx && !(t.type === 'text' && !t.content.trim()) && t.type !== 'softbreak'))
-            return html
-          env.fig = (env.fig || 0) + 1
-          const alt = tokens[idx].content.trim()
-          const said = alt && !/^[\w.-]+$/.test(alt)
-            ? ` · ${md.utils.escapeHtml(alt)}`
-            : ''
-          return `<span class="fig">${html}<span class="figcap">FIG ${String(env.fig).padStart(2, '0')}${said}</span></span>`
-        }
+        figures(md, imageSizes)
       },
       // every page's link preview (scripts/og/pages.ts): its card drawn by scripts/og/build.ts before this build, and
       // the words a chat app shows beside it
