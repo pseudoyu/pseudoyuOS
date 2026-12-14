@@ -140,10 +140,11 @@ const OBJECTS = 5
         <p class="lead nmv">
           Writing here since {{ stats.first.slice(0, 4) }}: posts, notes, a Daily feed and photos.
         </p>
-        <!-- its view: the hero is the file it keeps on the admin; nothing about work, the city and no closer -->
+        <!-- its view: the hero is the file it keeps on the admin; nothing about work, the city and no closer. Hidden
+             until M, so its portrait isn't fetched with the page -->
         <div class="card mv-only">
           <div class="ph face">
-            <img src="/avatar.webp" alt="" class="no-preview">
+            <img loading="lazy" src="/avatar.webp" alt="" class="no-preview">
             <span class="bx y" style="inset: -6px"><b>ADMIN</b></span>
           </div>
           <dl>

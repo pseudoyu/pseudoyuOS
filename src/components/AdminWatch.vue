@@ -258,7 +258,7 @@ const leaves = computed(() => {
         </div>
         <div class="bd">
           <div class="ph face">
-            <img src="/avatar.webp" alt="" width="104" height="104" class="no-preview">
+            <img loading="lazy" src="/avatar.webp" alt="" width="104" height="104" class="no-preview">
             <span class="bx y ab" :class="{ on: now?.admin?.online }"><b>ADMIN</b></span>
           </div>
           <dl v-if="now?.admin" class="kv">
@@ -323,7 +323,7 @@ const leaves = computed(() => {
               <!-- each can be questioned, as an asset is: the Machine files the house's cats as it filed Bear -->
               <li v-for="(c, i) in CATS" :key="c.k">
                 <button type="button" class="cat" :data-lock="`${c.en} ${c.zh}`" @click="say(catFile(c, i, CATS.length))">
-                  <img :src="`/assets/house/cat-${c.k}-loaf.png`" :alt="`${c.en} ${c.zh}, asleep`" :width="c.w * 2" :height="c.h * 2" loading="lazy" decoding="async"><span>{{ c.zh }}</span>
+                  <img loading="lazy" :src="`/assets/house/cat-${c.k}-loaf.png`" :alt="`${c.en} ${c.zh}, asleep`" :width="c.w * 2" :height="c.h * 2" decoding="async"><span>{{ c.zh }}</span>
                 </button>
               </li>
             </ul>
@@ -387,7 +387,7 @@ const leaves = computed(() => {
             <!-- a sleeve is only a picture: the frame that locks onto it names the song at once -->
             <div class="sleeves">
               <a v-for="t in sleeves" :key="t.title + t.href" :href="t.href" target="_blank" rel="noopener" class="sl ph" :title="`${t.title}${t.artist ? ` — ${t.artist}` : ''}`" :aria-label="`${t.title} on Spotify`" :data-lock="t.title">
-                <img v-if="t.cover" :src="t.cover" alt="" width="56" height="56" loading="lazy" class="no-preview">
+                <img v-if="t.cover" loading="lazy" :src="t.cover" alt="" width="56" height="56" class="no-preview">
               </a>
             </div>
             <p class="cap">
