@@ -178,9 +178,11 @@ useEventListener('pointerdown', (e) => {
 const phoneUp = ref(false)
 // picked up while it rang: the overlay reads the book code
 const answered = ref(false)
-// the desk's phone rings out loud once it has taken over from the DOM one (PhoneBooth rings until then)
+// the desk's phone rings out loud wherever the page is marked for the desk, before it is live too: the DOM phone isn't
+// fetched there (PhoneBooth rings only where the desk gave up)
+const marked = ref(false)
 let hush: (() => void) | undefined
-watch(() => live.value && ringing.value && !phoneUp.value, (r) => {
+watch(() => (live.value || marked.value) && ringing.value && !phoneUp.value, (r) => {
   hush?.()
   hush = r
     ? ringTone()
@@ -291,6 +293,7 @@ let seen: IntersectionObserver | undefined
 // no desk after all: the DOM objects come back
 function plain() {
   document.documentElement.classList.remove('desk3d')
+  marked.value = false
 }
 
 async function start() {
@@ -317,10 +320,11 @@ async function start() {
   await nextTick()
   await document.fonts?.ready
   overlay()
-  scene = await import('~/three/desk')
-  if (!canvas.value)
-    return
   try {
+    // a desk that can't even be fetched (offline, a deploy since the page loaded) gives way to the DOM objects too
+    scene = await import('~/three/desk')
+    if (!canvas.value)
+      return
     desk = scene.createDesk(canvas.value, {
       tier: scene.pickTier(env),
       still: mode.value === 'still',
@@ -393,6 +397,7 @@ watch([sky, skyHeld], ([s, held]) => desk?.setSky(s, held))
 watch(crossing, c => c && desk?.fade(2000))
 
 onMounted(() => {
+  marked.value = document.documentElement.classList.contains('desk3d')
   reduce = reducedMotion()
   coarse.value = matchMedia('(pointer: coarse)').matches
   seen = new IntersectionObserver((es) => {
