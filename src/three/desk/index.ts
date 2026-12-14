@@ -17,6 +17,7 @@ import { buildThings } from './objects'
 import { createWatchdog, QUALITY, stepDown } from './quality'
 import { rewindAt } from './rewind'
 import { buildDust } from './splat'
+import { warmer } from './warm'
 import { buildWarp } from './warp'
 
 export type { DeskId } from './layout'
@@ -67,6 +68,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
   let asked = false
   let last = 0
   let first = true
+  let compiling = true
   let dustUntil = 0
   // 0 by day, 1 at night: how much the moon has the room
   let dark = 0
@@ -378,7 +380,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     wake()
   }
   function wake() {
-    if (disposed || !inView || document.hidden)
+    if (disposed || compiling || (!inView && !first) || document.hidden)
       return
     clearTimeout(nap)
     nap = 0
@@ -695,9 +697,18 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
       invalidate()
   })
   seen.observe(canvas)
+  // no frame before the shaders are built, which the browser does off the page's thread where it can: the first frame
+  // would otherwise build them itself and hold the page for as long. That first frame is drawn even out of sight (on a
+  // phone the desk is below the fold), so the desk is live, not its still, when it's scrolled to. In a tab opened behind
+  // the one shown they wait for it to be shown
+  const warm = warmer(() => renderer.compileAsync(scene, camera), () => disposed || document.hidden, () => {
+    compiling = false
+    invalidate()
+  })
   const onVis = () => {
     if (!document.hidden) {
       last = 0
+      warm()
       invalidate()
     }
   }
@@ -707,6 +718,7 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
 
   resize()
   o.onLamp?.(lampOn)
+  warm()
 
   return {
     /** the keyboard is on a thing's button: the marks go there and it lifts */

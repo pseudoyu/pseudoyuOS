@@ -14,6 +14,7 @@ import { buildLamp } from '../lamp.js'
 import { deskOrder, footprint, layoutFor, overlaps, TALL, WIDE } from '../layout.js'
 import { createWatchdog, deskMode, pickTier, QUALITY, saving } from '../quality.js'
 import { HOLD_MS, offerOf, rewindAt, RUN_MS } from '../rewind.js'
+import { warmer } from '../warm.js'
 
 describe('springs', () => {
   it('settles on its target without passing it', () => {
@@ -486,4 +487,67 @@ describe('the lamp in the picture', () => {
       }
     })
   }
+})
+
+describe('the shaders before the first frame', () => {
+  /** a desk's warm-up: how often it built and was let go on, and whether the page is away */
+  function desk(build: () => Promise<unknown>, away = false) {
+    const d = {
+      away,
+      built: 0,
+      done: 0,
+      warm: () => {},
+    }
+    d.warm = warmer(() => {
+      d.built++
+      return build()
+    }, () => d.away, () => d.done++)
+    return d
+  }
+  const settled = () => new Promise(r => setTimeout(r))
+
+  it('lets the desk draw only once they are built', async () => {
+    let built = () => {}
+    const d = desk(() => new Promise<void>(r => built = r))
+    d.warm()
+    await settled()
+    assert.deepEqual([d.built, d.done], [1, 0])
+    built()
+    await settled()
+    assert.equal(d.done, 1)
+  })
+  it('lets it draw when the build fails later', async () => {
+    const d = desk(() => Promise.reject(new Error('no')))
+    d.warm()
+    await settled()
+    assert.deepEqual([d.built, d.done], [1, 1])
+  })
+  it('lets it draw when the build throws before it has a promise', async () => {
+    const d = desk(() => {
+      throw new Error('no')
+    })
+    assert.doesNotThrow(d.warm)
+    await settled()
+    assert.deepEqual([d.built, d.done], [1, 1])
+  })
+  it('waits while the page is away, and builds when it is shown', async () => {
+    const d = desk(() => Promise.resolve(), true)
+    d.warm()
+    d.warm()
+    await settled()
+    assert.deepEqual([d.built, d.done], [0, 0])
+    d.away = false
+    d.warm()
+    await settled()
+    assert.deepEqual([d.built, d.done], [1, 1])
+  })
+  it('builds once, however often the page goes and comes back', async () => {
+    const d = desk(() => Promise.resolve())
+    d.warm()
+    d.warm()
+    await settled()
+    d.warm()
+    await settled()
+    assert.deepEqual([d.built, d.done], [1, 1])
+  })
 })
