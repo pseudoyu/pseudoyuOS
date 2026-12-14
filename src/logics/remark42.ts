@@ -84,25 +84,47 @@ interface Options {
 }
 
 export function createClient({ host = HOST, site = SITE, fetch = (...args) => globalThis.fetch(...args), onSignedOut }: Options = {}) {
-  let token: Promise<string> | undefined
+  let token: Promise<string | undefined> | undefined
+  // the token has arrived: a request made after that may hold one older than a sign-in in another tab
+  let held = false
 
-  // Empty when there is no session (or this page is not on www): requests then go without the header
-  const xsrf = () => token ??= fetch(`${host}/xsrf`, { credentials: 'include' })
-    .then(r => r.ok
-      ? r.text()
-      : '')
-    .catch(() => '')
+  // Empty when there is no session (or this page is not on www): requests then go without the header. Undefined when
+  // /xsrf couldn't be reached or answered with an error, which says nothing about the session
+  function xsrf() {
+    if (!token) {
+      const p = fetch(`${host}/xsrf`, { credentials: 'include' })
+        .then(r => r.ok
+          ? r.text()
+          : undefined)
+        .catch(() => undefined)
+      token = p
+      // one dropped while on its way (a sign-in, a sign-out) says nothing about the one asked after it
+      p.then(() => {
+        if (token === p)
+          held = true
+      })
+    }
+    return token
+  }
+  function clear() {
+    token = undefined
+    held = false
+  }
 
   async function request(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
     const headers = new Headers(init.headers)
+    const fresh = !held
     const value = await xsrf()
     if (value)
       headers.set('X-XSRF-TOKEN', value)
     const response = await fetch(`${host}${path}`, { ...init, headers, credentials: 'include' })
     if (response.status === 401) {
-      // The token may predate a sign-in in another tab: one fresh token, then the session is over
-      token = undefined
-      if (retry)
+      // The token may predate a sign-in in another tab: one fresh token, then the session is over. One handed out empty
+      // while this request waited for it already said there is no session, and is kept for the requests after it
+      const confirmed = fresh && value === ''
+      if (!confirmed)
+        clear()
+      if (retry && !confirmed)
         return request(path, init, false)
       onSignedOut?.()
       throw new Unauthorized('Signed out')
@@ -135,7 +157,7 @@ export function createClient({ host = HOST, site = SITE, fetch = (...args) => gl
       return await get<T>(path, params)
     }
     finally {
-      token = undefined
+      clear()
     }
   }
 
@@ -212,9 +234,7 @@ export function createClient({ host = HOST, site = SITE, fetch = (...args) => gl
     emailStart: (address: string, name: string) => get<unknown>('/auth/email/login', { address, user: name }),
     emailConfirm: (tokenValue: string) => session<R42User>('/auth/email/login', { token: tokenValue }),
     /** A sign-in finished elsewhere (the OAuth popup): the next request asks for the new session's token */
-    refresh: () => {
-      token = undefined
-    },
+    refresh: clear,
     logout: () => session<unknown>('/auth/logout', {}),
   }
 }
