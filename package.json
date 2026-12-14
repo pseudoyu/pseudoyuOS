@@ -23,7 +23,6 @@
     "cheerio": "catalog:",
     "d3-hierarchy": "catalog:frontend",
     "d3-shape": "catalog:frontend",
-    "dayjs": "catalog:frontend",
     "floating-vue": "catalog:frontend",
     "matter-attractors": "catalog:frontend",
     "matter-js": "catalog:frontend",

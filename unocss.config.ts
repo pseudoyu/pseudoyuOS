@@ -64,7 +64,6 @@ export default defineConfig({
           weights: ['400', '500', '600'],
         },
         condensed: 'Roboto Condensed',
-        wisper: 'Bad Script',
       },
       processors: createLocalFontProcessor(),
     }),
