@@ -10,7 +10,7 @@ import { Box3, BoxGeometry, Color, DirectionalLight, Group, HemisphereLight, Mes
 import { jstOf, sunAt } from '../../logics/sky'
 import { nearest, rewoundAt, roomSun } from './daylight'
 import { aim, shake, spring, stepSpring } from './ease'
-import { fitCamera } from './frame'
+import { eachCorner, fitCamera } from './frame'
 import { layoutFor } from './layout'
 import { createMaterials } from './materials'
 import { buildThings } from './objects'
@@ -246,33 +246,10 @@ export function createDesk(canvas: HTMLCanvasElement, o: DeskOptions) {
     fit()
   }
   /** The camera above the front of the desk, looking down, as close as it can be with everything in the picture */
-  // the corners of every part of a thing as it stands, each part in its own frame, so a print held up at a tilt or a
-  // leaning lamp counts as itself and not as the box round it (the cord and the light are marked nobox)
-  const corner = new Vector3()
-  function eachCorner(root: Object3D, f: (c: Vector3) => void) {
-    root.updateWorldMatrix(true, true)
-    root.traverseVisible((x) => {
-      const m = x as Mesh
-      if (!m.isMesh || m.userData.nobox)
-        return
-      if (!m.geometry.boundingBox)
-        m.geometry.computeBoundingBox()
-      const { min, max } = m.geometry.boundingBox!
-      for (let i = 0; i < 8; i++) {
-        f(corner.set(i & 1
-          ? max.x
-          : min.x, i & 2
-          ? max.y
-          : min.y, i & 4
-          ? max.z
-          : min.z).applyMatrix4(m.matrixWorld))
-      }
-    })
-  }
   function fit() {
     // every thing as it stands, the lamp too, and the props
     const pts: Vector3[] = []
-    const add = (root: Object3D) => eachCorner(root, p => pts.push(p.clone()))
+    const add = (root: Object3D) => eachCorner(root, p => pts.push(p.clone()), true)
     for (const t of things) add(t.lift)
     for (const p of rest.props) add(p.root)
     fitCamera(camera, pts, size.w / size.h, target)

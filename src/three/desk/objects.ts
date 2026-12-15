@@ -815,6 +815,8 @@ function buildPrints(ctx: Ctx, o: Things): Thing {
     const fm = mats.printed(front.t, 0.7)
     ctx.own(front.t, fm)
     const g = new Group()
+    // the camera takes in the pile squared up, not as a frame has spread it
+    g.userData.square = true
     g.add(mesh(rbox(PW, 0.08, PH, 0.04, 1), mats.paper))
     const f = mesh(new PlaneGeometry(PW, PH).rotateX(-Math.PI / 2), fm, '', false)
     f.position.y = 0.085

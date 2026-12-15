@@ -1,15 +1,15 @@
-import type { Mesh, Object3D } from 'three'
+import type { Object3D } from 'three'
 import type { DeskId, Layout, PropId } from '../layout.js'
 import type { Ctx } from '../thing.js'
 import assert from 'node:assert/strict'
 // The blog has no test framework; Node's built-in runner keeps it that way
 // eslint-disable-next-line test/no-import-node-test
 import { describe, it } from 'node:test'
-import { Box3, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Vector2, Vector3 } from 'three'
 import { skyOf, sunAt, timeFor } from '../../../logics/sky.js'
 import { morningOf, nearest, rewoundAt, roomSun } from '../daylight.js'
 import { aim, shake, spring, stepSpring } from '../ease.js'
-import { fitCamera } from '../frame.js'
+import { eachCorner, fitCamera } from '../frame.js'
 import { buildLamp } from '../lamp.js'
 import { deskOrder, footprint, layoutFor, overlaps, TALL, WIDE } from '../layout.js'
 import { createWatchdog, deskMode, pickTier, QUALITY, saving } from '../quality.js'
@@ -236,6 +236,128 @@ describe('layout', () => {
   })
 })
 
+// a box's eight corners, in the order eachCorner gives them
+function corners(b: Box3) {
+  return Array.from({ length: 8 }, (_, i) => new Vector3(i & 1
+    ? b.max.x
+    : b.min.x, i & 2
+    ? b.max.y
+    : b.min.y, i & 4
+    ? b.max.z
+    : b.min.z))
+}
+
+describe('what the camera takes in', () => {
+  // a thing as the desk builds it: what lifts, a box that stays, and a pile of prints the first frame spreads and turns
+  function pile() {
+    const lift = new Group()
+    lift.add(new Mesh(new BoxGeometry(10, 4, 6)))
+    const prints = Array.from({ length: 3 }, () => {
+      const g = new Group()
+      g.userData.square = true
+      g.add(new Mesh(new BoxGeometry(8, 0.08, 10)))
+      lift.add(g)
+      return g
+    })
+    return { lift, prints }
+  }
+  const seen = (root: Group, squared = true) => {
+    const b = new Box3()
+    eachCorner(root, c => b.expandByPoint(c), squared)
+    return b
+  }
+  // what the corners must be: each part's box through its own place in the world
+  const world = (root: Object3D) => {
+    const out: Vector3[] = []
+    root.updateWorldMatrix(true, true)
+    root.traverseVisible((x) => {
+      const m = x as Mesh
+      if (!m.isMesh || m.userData.nobox)
+        return
+      m.geometry.computeBoundingBox()
+      out.push(...corners(m.geometry.boundingBox!).map(c => c.applyMatrix4(m.matrixWorld)))
+    })
+    return out
+  }
+  const all = (root: Object3D, squared?: boolean) => {
+    const out: Vector3[] = []
+    eachCorner(root, c => out.push(c.clone()), squared)
+    return out
+  }
+  const near = (a: Vector3[], b: Vector3[]) => {
+    assert.equal(a.length, b.length)
+    a.forEach((p, i) => assert.ok(p.distanceTo(b[i]) < 1e-9, `corner ${i} at ${p.toArray()} not ${b[i].toArray()}`))
+  }
+  // a thing on a turned stand, a part in a turned and lifted holder, itself turned and set off in it; and a cord
+  function nest() {
+    const stand = new Group()
+    stand.position.set(12, 3, -7)
+    stand.rotation.set(0.2, 0.9, -0.1)
+    const root = new Group()
+    root.position.set(-4, 1, 6)
+    root.rotation.y = -0.6
+    stand.add(root)
+    const holder = new Group()
+    holder.position.set(2, 0.5, -1.5)
+    holder.rotation.set(0.4, 0.3, 0.2)
+    holder.scale.set(1, 1.5, 0.8)
+    root.add(holder)
+    const m = new Mesh(new BoxGeometry(3, 1, 2))
+    m.position.set(0.7, 2, -0.4)
+    m.rotation.set(-0.3, 0.5, 0.1)
+    holder.add(m)
+    const cord = new Mesh(new BoxGeometry(40, 40, 40))
+    cord.userData.nobox = true
+    cord.position.set(90, 0, 0)
+    holder.add(cord)
+    return { stand, root, holder }
+  }
+  it('each part counts where it stands, through every frame above it, and the cord not at all', () => {
+    const { root } = nest()
+    near(all(root), world(root))
+  })
+  it('a square part counts as it was built, the frames above it and below it as they are', () => {
+    const { root, holder } = nest()
+    holder.userData.square = true
+    const got = all(root, true)
+    // the same thing with the holder put back as built
+    holder.position.set(0, 0, 0)
+    holder.rotation.set(0, 0, 0)
+    holder.scale.set(1, 1, 1)
+    near(got, world(root))
+  })
+  it('the marks round the pile follow the prints where a frame has spread them', () => {
+    const { lift, prints } = pile()
+    const before = seen(lift, false)
+    prints[0].position.set(3, 0, 2)
+    assert.notDeepEqual(seen(lift, false), before)
+    near(all(lift), world(lift))
+  })
+  it('the same pile before the first frame spreads the prints and after, so a wide screen and a tall one frame it alike', () => {
+    const { lift, prints } = pile()
+    lift.position.set(30, 0, 12)
+    const before = seen(lift)
+    prints.forEach((g, i) => {
+      g.position.set(1.6 - i * 1.6, i * 0.11 + 0.02, 1.3 - i * 1.3)
+      g.rotation.set(0, 0.25 - i * 0.25, 0)
+    })
+    assert.deepEqual(seen(lift), before)
+    // one held up toward the camera counts where it lies too
+    prints[0].position.set(0, 10, 9)
+    prints[0].rotation.set(1, 0, 0)
+    assert.deepEqual(seen(lift), before)
+  })
+  it('the pile still goes where the layout stands it', () => {
+    const { lift } = pile()
+    const here = seen(lift)
+    lift.position.set(-20, 0, 30)
+    lift.rotation.y = Math.PI / 2
+    const there = seen(lift)
+    assert.ok(Math.abs(there.getCenter(new Vector3()).x - (here.getCenter(new Vector3()).x - 20)) < 1e-9)
+    assert.ok(Math.abs((there.max.x - there.min.x) - (here.max.z - here.min.z)) < 1e-9)
+  })
+})
+
 describe('the lamp in the picture', () => {
   // the desk as the camera takes it: the lamp as itself, the rest as boxes as tall as they stand (cm), framed the way
   // the desk frames them, on the stages a phone, a small phone and a desktop give it (CSS px)
@@ -248,13 +370,6 @@ describe('the lamp in the picture', () => {
     mini: 3.9,
     pen: 1,
   }
-  const corners = (b: Box3) => Array.from({ length: 8 }, (_, i) => new Vector3(i & 1
-    ? b.max.x
-    : b.min.x, i & 2
-    ? b.max.y
-    : b.min.y, i & 4
-    ? b.max.z
-    : b.min.z))
   const meshCorners = (root: Object3D) => {
     const out: Vector3[] = []
     root.updateWorldMatrix(true, true)

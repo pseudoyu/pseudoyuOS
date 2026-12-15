@@ -1,5 +1,41 @@
-import type { PerspectiveCamera } from 'three'
-import { Box3, Vector3 } from 'three'
+import type { Mesh, Object3D, PerspectiveCamera } from 'three'
+import { Box3, Matrix4, Vector3 } from 'three'
+
+/**
+ * The corners of every part of a thing as it stands, each part in its own frame, so a leaning lamp counts as itself and
+ * not as the box round it (the cord and the light are marked nobox). `squared`, for the camera: a part marked square
+ * counts as it was built, the prints of the pile squared up wherever a frame has spread, turned or lifted them, so the
+ * picture is the same before the first frame and after it and doesn't step back when the page is resized with a print
+ * held up. Without it (the marks round a thing in focus) every part counts where it is
+ */
+export function eachCorner(root: Object3D, f: (c: Vector3) => void, squared = false) {
+  const corner = new Vector3()
+  const at = new Matrix4()
+  root.updateWorldMatrix(true, true)
+  root.traverseVisible((x) => {
+    const m = x as Mesh
+    if (!m.isMesh || m.userData.nobox)
+      return
+    if (!m.geometry.boundingBox)
+      m.geometry.computeBoundingBox()
+    at.identity()
+    for (let p: Object3D | null = m; p && p !== root; p = p.parent) {
+      if (!squared || !p.userData.square)
+        at.premultiply(p.matrix)
+    }
+    at.premultiply(root.matrixWorld)
+    const { min, max } = m.geometry.boundingBox!
+    for (let i = 0; i < 8; i++) {
+      f(corner.set(i & 1
+        ? max.x
+        : min.x, i & 2
+        ? max.y
+        : min.y, i & 4
+        ? max.z
+        : min.z).applyMatrix4(at))
+    }
+  })
+}
 
 /**
  * The camera above the front of the desk, looking down, as close as it can be with every point in the picture: a wide
