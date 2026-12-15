@@ -203,7 +203,8 @@ function trap(e: KeyboardEvent) {
             <span i-carbon-close />
           </button>
         </div>
-        <img :src="imageModel.src" :alt="imageModel.alt" :class="imageModel.className" :style="imageShape">
+        <!-- not the page's hold while it loads (acq): nothing here would ever lift it -->
+        <img :src="imageModel.src" :alt="imageModel.alt" :class="imageModel.className.replace(/\bacq\b/, '')" :style="imageShape">
       </figure>
     </div>
   </Transition>
