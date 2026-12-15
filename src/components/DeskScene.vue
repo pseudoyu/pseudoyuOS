@@ -496,7 +496,8 @@ onUnmounted(() => {
 }
 /* until the scene is ready it waits, unseen, over the DOM band; then the band fades out under it. Where index.html has
    marked the page desk3d the band is never shown: the stage holds the place from the first paint, with a still of the
-   desk (one per light and framing) that the first frame fades in over */
+   desk (one per light and framing) that the first frame fades in over. Where the desk's camera moves, shoot them again
+   and raise v here and in index.html: a browser keeps one for four hours */
 .stage {
   position: absolute;
   inset: 0 0 auto;
@@ -528,11 +529,11 @@ html.desk3d .dom {
 .poster {
   position: absolute;
   inset: 0;
-  background: #14110e url('/desk/day-wide.webp') center / cover no-repeat;
+  background: #14110e url('/desk/day-wide.webp?v=2') center / cover no-repeat;
 }
 html.dark .poster {
   background-color: #0a0f1c;
-  background-image: url('/desk/night-wide.webp');
+  background-image: url('/desk/night-wide.webp?v=2');
 }
 canvas {
   position: relative;
@@ -727,10 +728,10 @@ html.desk3d .keys,
     aspect-ratio: 3 / 4;
   }
   .poster {
-    background-image: url('/desk/day-tall.webp');
+    background-image: url('/desk/day-tall.webp?v=2');
   }
   html.dark .poster {
-    background-image: url('/desk/night-tall.webp');
+    background-image: url('/desk/night-tall.webp?v=2');
   }
   /* every target in the bar a thumb's */
   .steps .btn {
